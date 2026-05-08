@@ -1,0 +1,22 @@
+# Android build artifacts
+android/build/
+android/.gradle/
+
+# iOS build artifacts
+ios/build/
+
+# Example app (not needed in the package)
+example/
+
+# Dev/test files
+**/__tests__/
+**/*.test.*
+**/*.spec.*
+
+# Editor
+.vscode/
+.idea/
+
+# Misc
+*.log
+.DS_Store

@@ -1,0 +1,37 @@
+{
+  "name": "xpunge",
+  "version": "0.1.2",
+  "description": "On-device NSFW detection for React Native. No uploads. No cloud.",
+  "main": "src/index",
+  "types": "src/index.d.ts",
+  "files": [
+    "src",
+    "android/build.gradle",
+    "android/src",
+    "ios",
+    "xpunge-react-native.podspec",
+    "LICENSE"
+  ],
+  "keywords": [
+    "react-native",
+    "nsfw",
+    "content-moderation",
+    "on-device",
+    "detection"
+  ],
+  "author": "markatlarge.com",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://xpunge.markatlarge.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/markatlarge/xpunge-react-native.git"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": ">=0.71.0"
+  },
+  "devDependencies": {
+    "@types/react-native": "^0.72.0",
+    "typescript": "^5.0.0"
+  }
+}
