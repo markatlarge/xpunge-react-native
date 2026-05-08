@@ -1,6 +1,6 @@
 {
   "name": "xpunge",
-  "version": "0.1.3",
+  "version": "0.1.7",
   "description": "On-device NSFW detection for React Native. No uploads. No cloud.",
   "main": "src/index",
   "types": "src/index.d.ts",
@@ -8,7 +8,11 @@
     "src",
     "android/build.gradle",
     "android/src",
-    "ios",
+    "ios/Resources/model.mlenc",
+    "ios/XpungeDetector.swift",
+    "ios/XpungeKeyMaterial.swift",
+    "ios/XpungeRN.m",
+    "ios/XpungeRN.swift",
     "xpunge-react-native.podspec",
     "LICENSE"
   ],

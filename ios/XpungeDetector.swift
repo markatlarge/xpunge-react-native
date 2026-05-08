@@ -15,13 +15,13 @@ class XpungeDetector: NSObject {
     private let confidenceThreshold: Double = 0.15
 
     private static let partBMasked: [UInt8] = [
-        0xA9, 0x6C, 0x37, 0xAE, 0x79, 0x66, 0x4C, 0x9A,
+        0x6E, 0xE6, 0xB2, 0x6C, 0x57, 0x31, 0xA7, 0x09,
     ]
     private static let partBMask: [UInt8] = [
-        0x09, 0x5E, 0xF9, 0x41, 0xEF, 0x97, 0x32, 0xD7,
+        0xC7, 0x3B, 0x1A, 0x2B, 0x32, 0x0B, 0x18, 0xA7,
     ]
     private static let partC: [UInt8] = [
-        0x6B, 0xA6, 0xD1, 0x4C, 0x34, 0x68, 0x18, 0x79,
+        0x46, 0x6F, 0x8F, 0xBE, 0xC9, 0x9D, 0xBC, 0xFD,
     ]
 
     private static func buildSecret() -> [UInt8] {
@@ -31,7 +31,7 @@ class XpungeDetector: NSObject {
 
     private static func loadOrStoreSecret() -> [UInt8] {
         let service = "com.xpunge.rn.sdk"
-        let account = "hmac_secret_v1"
+        let account = "hmac_secret_v3"
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -123,7 +123,7 @@ class XpungeDetector: NSObject {
 
     private func loadModel() throws {
         let bundle = Bundle(for: XpungeDetector.self)
-        guard let encURL = bundle.url(forResource: "model", withExtension: "mlenc", subdirectory: "Resources") else {
+        guard let encURL = bundle.url(forResource: "model", withExtension: "mlenc") else {
             throw XpungeError.modelNotFound("model.mlenc not found in xpunge bundle")
         }
         let encData = try Data(contentsOf: encURL)
@@ -146,9 +146,10 @@ class XpungeDetector: NSObject {
         let secretLen = secretBytes.count
         secretBytes.withUnsafeMutableBufferPointer { $0.baseAddress.map { memset($0, 0, secretLen) } }
 
-        let iv = data.prefix(16)
-        let ciphertext = data.dropFirst(16)
-        var plaintext = Data(count: ciphertext.count + kCCBlockSizeAES128)
+        let iv = Data(data.prefix(16))
+        let ciphertext = Data(data.dropFirst(16))
+        let plaintextCapacity = ciphertext.count + kCCBlockSizeAES128
+        var plaintext = Data(count: plaintextCapacity)
         var outLen = 0
         let status = rawKey.withUnsafeBytes { keyPtr in
             iv.withUnsafeBytes { ivPtr in
@@ -158,13 +159,14 @@ class XpungeDetector: NSObject {
                                 CCOptions(kCCOptionPKCS7Padding),
                                 keyPtr.baseAddress, rawKey.count, ivPtr.baseAddress,
                                 inPtr.baseAddress, ciphertext.count,
-                                outPtr.baseAddress, plaintext.count, &outLen)
+                                outPtr.baseAddress, plaintextCapacity, &outLen)
                     }
                 }
             }
         }
         guard status == kCCSuccess else { throw XpungeError.modelNotFound("Model decryption failed: \(status)") }
-        plaintext = plaintext.prefix(outLen)
+        let decrypted = plaintext.prefix(outLen)
+        plaintext = Data(decrypted)
 
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("xpunge_\(UUID().uuidString).mlmodelc")
@@ -172,14 +174,24 @@ class XpungeDetector: NSObject {
 
         var offset = plaintext.startIndex
         func readUInt32() -> UInt32 {
-            let v = plaintext[offset..<plaintext.index(offset, offsetBy: 4)]
-                .withUnsafeBytes { $0.load(as: UInt32.self).bigEndian }
-            offset = plaintext.index(offset, offsetBy: 4); return v
+            let b0 = UInt32(plaintext[plaintext.index(offset, offsetBy: 0)])
+            let b1 = UInt32(plaintext[plaintext.index(offset, offsetBy: 1)])
+            let b2 = UInt32(plaintext[plaintext.index(offset, offsetBy: 2)])
+            let b3 = UInt32(plaintext[plaintext.index(offset, offsetBy: 3)])
+            offset = plaintext.index(offset, offsetBy: 4)
+            return (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
         }
         func readUInt64() -> UInt64 {
-            let v = plaintext[offset..<plaintext.index(offset, offsetBy: 8)]
-                .withUnsafeBytes { $0.load(as: UInt64.self).bigEndian }
-            offset = plaintext.index(offset, offsetBy: 8); return v
+            let b0 = UInt64(plaintext[plaintext.index(offset, offsetBy: 0)])
+            let b1 = UInt64(plaintext[plaintext.index(offset, offsetBy: 1)])
+            let b2 = UInt64(plaintext[plaintext.index(offset, offsetBy: 2)])
+            let b3 = UInt64(plaintext[plaintext.index(offset, offsetBy: 3)])
+            let b4 = UInt64(plaintext[plaintext.index(offset, offsetBy: 4)])
+            let b5 = UInt64(plaintext[plaintext.index(offset, offsetBy: 5)])
+            let b6 = UInt64(plaintext[plaintext.index(offset, offsetBy: 6)])
+            let b7 = UInt64(plaintext[plaintext.index(offset, offsetBy: 7)])
+            offset = plaintext.index(offset, offsetBy: 8)
+            return (b0 << 56) | (b1 << 48) | (b2 << 40) | (b3 << 32) | (b4 << 24) | (b5 << 16) | (b6 << 8) | b7
         }
         guard readUInt32() == 0x58504D4C else { throw XpungeError.modelNotFound("Invalid model archive") }
         let numFiles = Int(readUInt32())
