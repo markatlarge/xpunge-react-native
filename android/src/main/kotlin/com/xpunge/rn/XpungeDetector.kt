@@ -25,15 +25,13 @@ class XpungeDetector(private val context: Context) {
         private const val DETECTION_FIELDS = 6
 
         private val PART_B_MASKED = byteArrayOf(
-            0x2C, 0xF9.toByte(), 0xF7.toByte(), 0x3D,
-            0x07, 0xFB.toByte(), 0xDD.toByte(), 0xA9.toByte(),
+            0xA9.toByte(), 0x6C, 0x37, 0xAE.toByte(), 0x79, 0x66, 0x4C, 0x9A.toByte(),
         )
         private val PART_B_MASK = byteArrayOf(
-            0xA3.toByte(), 0xC7.toByte(), 0xF1.toByte(), 0x8D.toByte(),
-            0x2E.toByte(), 0x5B.toByte(), 0x94.toByte(), 0x6F.toByte(),
+            0x09, 0x5E, 0xF9.toByte(), 0x41, 0xEF.toByte(), 0x97.toByte(), 0x32, 0xD7.toByte(),
         )
         private val PART_C = byteArrayOf(
-            0x99.toByte(), 0x12, 0xC4.toByte(), 0xC7.toByte(), 0xAF.toByte(), 0xD7.toByte(), 0x08, 0x4F,
+            0x6B, 0xA6.toByte(), 0xD1.toByte(), 0x4C, 0x34, 0x68, 0x18, 0x79,
         )
 
         internal fun buildSecret(): ByteArray {

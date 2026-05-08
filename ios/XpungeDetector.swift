@@ -3,6 +3,7 @@ import Vision
 import CoreImage
 import CryptoKit
 import Security
+import CommonCrypto
 
 class XpungeDetector: NSObject {
 
@@ -14,13 +15,13 @@ class XpungeDetector: NSObject {
     private let confidenceThreshold: Double = 0.15
 
     private static let partBMasked: [UInt8] = [
-        0x2C, 0xF9, 0xF7, 0x3D, 0x07, 0xFB, 0xDD, 0xA9,
+        0xA9, 0x6C, 0x37, 0xAE, 0x79, 0x66, 0x4C, 0x9A,
     ]
     private static let partBMask: [UInt8] = [
-        0xA3, 0xC7, 0xF1, 0x8D, 0x2E, 0x5B, 0x94, 0x6F,
+        0x09, 0x5E, 0xF9, 0x41, 0xEF, 0x97, 0x32, 0xD7,
     ]
     private static let partC: [UInt8] = [
-        0x99, 0x12, 0xC4, 0xC7, 0xAF, 0xD7, 0x08, 0x4F,
+        0x6B, 0xA6, 0xD1, 0x4C, 0x34, 0x68, 0x18, 0x79,
     ]
 
     private static func buildSecret() -> [UInt8] {
@@ -122,17 +123,83 @@ class XpungeDetector: NSObject {
 
     private func loadModel() throws {
         let bundle = Bundle(for: XpungeDetector.self)
-        guard let modelURL = bundle.url(forResource: "best", withExtension: "mlmodelc") else {
-            throw XpungeError.modelNotFound("best.mlmodelc not found in xpunge-react-native bundle")
+        guard let encURL = bundle.url(forResource: "model", withExtension: "mlenc", subdirectory: "Resources") else {
+            throw XpungeError.modelNotFound("model.mlenc not found in xpunge bundle")
         }
+        let encData = try Data(contentsOf: encURL)
+        let tempDir = try decryptModelToTemp(encData)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
         let config = MLModelConfiguration()
         config.computeUnits = .all
-        let mlModel = try MLModel(contentsOf: modelURL, configuration: config)
+        let mlModel = try MLModel(contentsOf: tempDir, configuration: config)
         let vn = try VNCoreMLModel(for: mlModel)
         let req = VNCoreMLRequest(model: vn, completionHandler: nil)
         req.imageCropAndScaleOption = .scaleFit
         self.vnModel = vn
         self.visionRequest = req
+    }
+
+    private func decryptModelToTemp(_ data: Data) throws -> URL {
+        guard data.count > 16 else { throw XpungeError.modelNotFound("Encrypted model data too short") }
+        var secretBytes = Self.loadOrStoreSecret()
+        let rawKey = Data(SHA256.hash(data: Data(secretBytes)))
+        let secretLen = secretBytes.count
+        secretBytes.withUnsafeMutableBufferPointer { $0.baseAddress.map { memset($0, 0, secretLen) } }
+
+        let iv = data.prefix(16)
+        let ciphertext = data.dropFirst(16)
+        var plaintext = Data(count: ciphertext.count + kCCBlockSizeAES128)
+        var outLen = 0
+        let status = rawKey.withUnsafeBytes { keyPtr in
+            iv.withUnsafeBytes { ivPtr in
+                ciphertext.withUnsafeBytes { inPtr in
+                    plaintext.withUnsafeMutableBytes { outPtr in
+                        CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES),
+                                CCOptions(kCCOptionPKCS7Padding),
+                                keyPtr.baseAddress, rawKey.count, ivPtr.baseAddress,
+                                inPtr.baseAddress, ciphertext.count,
+                                outPtr.baseAddress, plaintext.count, &outLen)
+                    }
+                }
+            }
+        }
+        guard status == kCCSuccess else { throw XpungeError.modelNotFound("Model decryption failed: \(status)") }
+        plaintext = plaintext.prefix(outLen)
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xpunge_\(UUID().uuidString).mlmodelc")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        var offset = plaintext.startIndex
+        func readUInt32() -> UInt32 {
+            let v = plaintext[offset..<plaintext.index(offset, offsetBy: 4)]
+                .withUnsafeBytes { $0.load(as: UInt32.self).bigEndian }
+            offset = plaintext.index(offset, offsetBy: 4); return v
+        }
+        func readUInt64() -> UInt64 {
+            let v = plaintext[offset..<plaintext.index(offset, offsetBy: 8)]
+                .withUnsafeBytes { $0.load(as: UInt64.self).bigEndian }
+            offset = plaintext.index(offset, offsetBy: 8); return v
+        }
+        guard readUInt32() == 0x58504D4C else { throw XpungeError.modelNotFound("Invalid model archive") }
+        let numFiles = Int(readUInt32())
+        for _ in 0..<numFiles {
+            let pathLen = Int(readUInt32())
+            let pathEnd = plaintext.index(offset, offsetBy: pathLen)
+            guard let relPath = String(data: plaintext[offset..<pathEnd], encoding: .utf8) else {
+                throw XpungeError.modelNotFound("Invalid path in model archive")
+            }
+            offset = pathEnd
+            let dataLen = Int(readUInt64())
+            let dataEnd = plaintext.index(offset, offsetBy: dataLen)
+            let fileData = plaintext[offset..<dataEnd]
+            offset = dataEnd
+            let fileURL = tempDir.appendingPathComponent(relPath)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
+                                                     withIntermediateDirectories: true)
+            try fileData.write(to: fileURL)
+        }
+        return tempDir
     }
 
     // MARK: – Detection

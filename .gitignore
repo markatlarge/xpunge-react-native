@@ -1,3 +1,6 @@
+# Unencrypted model — encrypted as model.mlenc
+ios/Resources/best.mlmodelc/
+
 node_modules/
 android/build/
 android/.gradle/
