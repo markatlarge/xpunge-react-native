@@ -1,6 +1,6 @@
 {
   "name": "xpunge",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "On-device NSFW detection for React Native. No uploads. No cloud.",
   "main": "src/index",
   "types": "src/index.d.ts",
