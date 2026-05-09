@@ -24,7 +24,7 @@ No extra steps. The native module links automatically.
 
 ## Setup
 
-Get a free API key at [xpunge.markatlarge.com](https://xpunge.markatlarge.com).
+Get a free API key at [xpunge-backend.onrender.com/dashboard](https://xpunge-backend.onrender.com/dashboard/).
 
 ## Usage
 
@@ -78,7 +78,7 @@ Bounding box coordinates are normalized to the image dimensions (0 = left/top ed
 | Bounding boxes | — | ✓ |
 | File path input | ✓ | ✓ |
 
-Paid plans are based on Monthly Active Users. See [xpunge.markatlarge.com](https://xpunge.markatlarge.com) for pricing.
+Paid plans are based on Monthly Active Users. See [xpunge dashboard](https://xpunge-backend.onrender.com/dashboard/) for pricing.
 
 ## Platform support
 
