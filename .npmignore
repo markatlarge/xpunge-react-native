@@ -5,6 +5,9 @@ android/.gradle/
 # iOS build artifacts
 ios/build/
 
+# Unencrypted model — never ship; only model.mlenc should be included
+ios/Resources/best.mlmodelc/
+
 # Example app (not needed in the package)
 example/
 

@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/markatlarge/xpunge-react-native.git", :tag => "#{s.version}" }
 
   s.source_files   = "ios/**/*.{h,m,swift}"
-  s.resources      = "ios/Resources/**/*"
+  s.resources      = "ios/Resources/model.mlenc"
 
   s.dependency "React-Core"
   s.swift_version = "5.0"
